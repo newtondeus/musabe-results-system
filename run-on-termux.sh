@@ -19,11 +19,25 @@ if [ ! -d "$PREFIX/var/lib/mysql/mysql" ]; then
     mariadb-install-db
 fi
 
+LOG_FILE="${TMPDIR:-$PREFIX/tmp}/mariadb.log"
+mkdir -p "$(dirname "$LOG_FILE")" "$PREFIX/var/run"
+
 # Start MariaDB daemon if not already running
 if ! pgrep -x mariadbd >/dev/null 2>&1 && ! pgrep -x mysqld >/dev/null 2>&1; then
     echo "==> Starting MariaDB..."
-    mariadbd-safe --datadir="$PREFIX/var/lib/mysql" >/tmp/mariadb.log 2>&1 &
-    sleep 3
+    mariadbd-safe --datadir="$PREFIX/var/lib/mysql" >"$LOG_FILE" 2>&1 &
+    for i in $(seq 1 15); do
+        if mariadb-admin ping --silent >/dev/null 2>&1; then
+            break
+        fi
+        sleep 1
+    done
+fi
+
+if ! mariadb-admin ping --silent >/dev/null 2>&1; then
+    echo "ERROR: MariaDB failed to start. Log ($LOG_FILE):"
+    cat "$LOG_FILE" || true
+    exit 1
 fi
 
 echo "==> Importing schema & creating app database user..."

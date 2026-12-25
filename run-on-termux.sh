@@ -41,15 +41,32 @@ if ! mariadb-admin ping --silent >/dev/null 2>&1; then
 fi
 
 echo "==> Importing schema & creating app database user..."
-if mariadb -u root -e "SELECT 1;" >/dev/null 2>&1; then
-    MARIADB_CMD=(mariadb -u root)
-elif mariadb -e "SELECT 1;" >/dev/null 2>&1; then
-    MARIADB_CMD=(mariadb)
-else
-    MARIADB_CMD=(mariadb -u "$(whoami)")
+TERMUX_USER="$(id -un)"
+MARIADB_CMD=()
+
+for candidate in "root" "$TERMUX_USER" ""; do
+    if [ -n "$candidate" ]; then
+        CMD=(mariadb -u "$candidate")
+    else
+        CMD=(mariadb)
+    fi
+    if "${CMD[@]}" -e "CREATE DATABASE IF NOT EXISTS \`musabe_results\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" >/dev/null 2>&1; then
+        MARIADB_CMD=("${CMD[@]}")
+        echo "    Connected as: ${candidate:-default}"
+        break
+    fi
+done
+
+if [ ${#MARIADB_CMD[@]} -eq 0 ]; then
+    echo "ERROR: Could not find a MariaDB account with CREATE DATABASE privileges."
+    echo "Try resetting Termux MariaDB once with:"
+    echo "  pkill mariadbd || true"
+    echo "  rm -rf \"\$PREFIX/var/lib/mysql\""
+    echo "  mariadb-install-db --auth-root-authentication-method=normal"
+    echo "  ./run-on-termux.sh"
+    exit 1
 fi
 
-"${MARIADB_CMD[@]}" -e "CREATE DATABASE IF NOT EXISTS \`musabe_results\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 "${MARIADB_CMD[@]}" musabe_results < "$APP_DIR/database/schema.sql"
 "${MARIADB_CMD[@]}" <<'SQL'
 CREATE USER IF NOT EXISTS 'musabe_user'@'127.0.0.1' IDENTIFIED BY 'musabe_pass_2026';

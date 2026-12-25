@@ -49,12 +49,13 @@ else
     MARIADB_CMD=(mariadb -u "$(whoami)")
 fi
 
+"${MARIADB_CMD[@]}" -e "CREATE DATABASE IF NOT EXISTS \`musabe_results\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+"${MARIADB_CMD[@]}" musabe_results < "$APP_DIR/database/schema.sql"
 "${MARIADB_CMD[@]}" <<'SQL'
-SOURCE database/schema.sql;
 CREATE USER IF NOT EXISTS 'musabe_user'@'127.0.0.1' IDENTIFIED BY 'musabe_pass_2026';
 CREATE USER IF NOT EXISTS 'musabe_user'@'localhost' IDENTIFIED BY 'musabe_pass_2026';
-GRANT ALL PRIVILEGES ON musabe_results.* TO 'musabe_user'@'127.0.0.1';
-GRANT ALL PRIVILEGES ON musabe_results.* TO 'musabe_user'@'localhost';
+GRANT ALL PRIVILEGES ON `musabe_results`.* TO 'musabe_user'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON `musabe_results`.* TO 'musabe_user'@'localhost';
 FLUSH PRIVILEGES;
 SQL
 

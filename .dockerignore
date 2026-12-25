@@ -1,0 +1,6 @@
+.git
+.env
+README.md
+PHONE_SETUP.md
+run-on-termux.sh
+*.log

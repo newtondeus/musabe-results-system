@@ -1,0 +1,21 @@
+/* Custom scrollbar for sidebar and tables */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+.sidebar-scroll::-webkit-scrollbar-thumb { background: #334155; }
+
+/* Smooth transitions for submenus */
+.submenu {
+    transition: max-height 0.25s ease-out, opacity 0.2s ease-out;
+    overflow: hidden;
+}
+
+/* Print styles */
+@media print {
+    aside, header, .no-print { display: none !important; }
+    body, html { background: #fff !important; height: auto !important; overflow: visible !important; }
+    main { margin: 0 !important; padding: 0 !important; overflow: visible !important; }
+    .print-full { width: 100% !important; max-width: 100% !important; box-shadow: none !important; border: none !important; }
+    .print-break-avoid { break-inside: avoid; }
+}

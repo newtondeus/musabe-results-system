@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# ============================================================================
+# Musabe Girls Secondary School - Results System
+# One-command Android Termux runner (PHP + MariaDB on http://127.0.0.1:8000)
+# ============================================================================
+set -euo pipefail
+
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PORT="${PORT:-8000}"
+cd "$APP_DIR"
+
+echo "==> Updating Termux packages and installing PHP + MariaDB..."
+pkg update -y
+pkg install -y php mariadb
+
+# Initialize MariaDB data directory on first run
+if [ ! -d "$PREFIX/var/lib/mysql/mysql" ]; then
+    echo "==> Initializing MariaDB data directory..."
+    mariadb-install-db
+fi
+
+# Start MariaDB daemon if not already running
+if ! pgrep -x mariadbd >/dev/null 2>&1 && ! pgrep -x mysqld >/dev/null 2>&1; then
+    echo "==> Starting MariaDB..."
+    mariadbd-safe --datadir="$PREFIX/var/lib/mysql" >/tmp/mariadb.log 2>&1 &
+    sleep 3
+fi
+
+echo "==> Importing schema & creating app database user..."
+mariadb -u root <<'SQL'
+SOURCE database/schema.sql;
+CREATE USER IF NOT EXISTS 'musabe_user'@'127.0.0.1' IDENTIFIED BY 'musabe_pass_2026';
+CREATE USER IF NOT EXISTS 'musabe_user'@'localhost' IDENTIFIED BY 'musabe_pass_2026';
+GRANT ALL PRIVILEGES ON musabe_results.* TO 'musabe_user'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON musabe_results.* TO 'musabe_user'@'localhost';
+FLUSH PRIVILEGES;
+SQL
+
+echo ""
+echo "================================================================"
+echo "  Musabe Girls Results System is starting!"
+echo "  Open in your phone browser: http://127.0.0.1:${PORT}"
+echo ""
+echo "  Default logins:"
+echo "    Admin:   admin  / Admin@2026"
+echo "    Teacher: baraka / Teacher@2026"
+echo "    Student: amina  / Student@2026"
+echo "  Press Ctrl+C to stop the server."
+echo "================================================================"
+echo ""
+
+export DB_HOST=127.0.0.1
+export DB_PORT=3306
+export DB_NAME=musabe_results
+export DB_USER=musabe_user
+export DB_PASS=musabe_pass_2026
+
+cd "$APP_DIR"
+exec php -S "127.0.0.1:${PORT}"

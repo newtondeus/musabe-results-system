@@ -1,0 +1,39 @@
+services:
+  app:
+    build: .
+    container_name: musabe-results-app
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: musabe_results
+      DB_USER: musabe_user
+      DB_PASS: musabe_pass_2026
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/var/www/html
+
+  db:
+    image: mariadb:10.11
+    container_name: musabe-results-db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: root_password_2026
+      MARIADB_DATABASE: musabe_results
+      MARIADB_USER: musabe_user
+      MARIADB_PASSWORD: musabe_pass_2026
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db_data:

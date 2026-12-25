@@ -41,7 +41,15 @@ if ! mariadb-admin ping --silent >/dev/null 2>&1; then
 fi
 
 echo "==> Importing schema & creating app database user..."
-mariadb -u root <<'SQL'
+if mariadb -u root -e "SELECT 1;" >/dev/null 2>&1; then
+    MARIADB_CMD=(mariadb -u root)
+elif mariadb -e "SELECT 1;" >/dev/null 2>&1; then
+    MARIADB_CMD=(mariadb)
+else
+    MARIADB_CMD=(mariadb -u "$(whoami)")
+fi
+
+"${MARIADB_CMD[@]}" <<'SQL'
 SOURCE database/schema.sql;
 CREATE USER IF NOT EXISTS 'musabe_user'@'127.0.0.1' IDENTIFIED BY 'musabe_pass_2026';
 CREATE USER IF NOT EXISTS 'musabe_user'@'localhost' IDENTIFIED BY 'musabe_pass_2026';

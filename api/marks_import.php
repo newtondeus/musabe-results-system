@@ -35,15 +35,18 @@ if ($examId <= 0 || $subjectId <= 0 || !is_array($rows) || empty($rows)) {
 $pdo = getDB();
 $enteredBy = currentUserProfile()['name'];
 
-$findStudent = $pdo->prepare("SELECT id FROM students WHERE admission_no = ?");
+$findStudent = $pdo->prepare("SELECT id, form_level, stream_name FROM students WHERE admission_no = ?");
 $upsertMark  = $pdo->prepare("
     INSERT INTO marks (exam_id, student_id, subject_id, score, entered_by)
     VALUES (?, ?, ?, ?, ?)
     ON DUPLICATE KEY UPDATE score = VALUES(score), entered_by = VALUES(entered_by)
 ");
 
+$isTeacher = currentRole() === 'teacher';
+$teacherId = currentTeacherId();
 $imported = 0;
 $skipped  = 0;
+$denied   = 0;
 
 $pdo->beginTransaction();
 try {
@@ -57,14 +60,19 @@ try {
         }
 
         $findStudent->execute([$adm]);
-        $studentId = $findStudent->fetchColumn();
-        if (!$studentId) {
+        $student = $findStudent->fetch();
+        if (!$student) {
             $skipped++;
             continue;
         }
 
+        if ($isTeacher && !teacherCanAccessSubjectClass($pdo, $teacherId, $student['form_level'], $student['stream_name'], $subjectId)) {
+            $denied++;
+            continue;
+        }
+
         $score = (int) max(0, min(100, round((float) $raw)));
-        $upsertMark->execute([$examId, (int) $studentId, $subjectId, $score, $enteredBy]);
+        $upsertMark->execute([$examId, (int) $student['id'], $subjectId, $score, $enteredBy]);
         $imported++;
     }
     $pdo->commit();
@@ -75,9 +83,21 @@ try {
     exit;
 }
 
+if ($imported === 0 && $denied > 0) {
+    http_response_code(403);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Access denied. You are not assigned to this subject in these students\' class(es).',
+    ]);
+    exit;
+}
+
 $msg = "Imported {$imported} mark" . ($imported === 1 ? '' : 's') . " successfully";
 if ($skipped > 0) {
-    $msg .= " ({$skipped} skipped — unmatched admission no. or blank score)";
+    $msg .= " ({$skipped} skipped)";
+}
+if ($denied > 0) {
+    $msg .= " ({$denied} blocked — unassigned class/subject)";
 }
 
 echo json_encode([

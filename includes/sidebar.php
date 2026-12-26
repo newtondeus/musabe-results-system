@@ -69,6 +69,10 @@ $homeUrl = BASE_URL . '/' . homePageForRole(currentRole());
                            class="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors">
                             + Add Teacher
                         </a>
+                        <a href="<?= e(BASE_URL) ?>/subject_assignments.php"
+                           class="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium transition-colors <?= $navClass('subject_assignments') ?>">
+                            Subject Assignments
+                        </a>
                     </div>
                 </div>
             <?php endif; ?>
@@ -93,6 +97,10 @@ $homeUrl = BASE_URL . '/' . homePageForRole(currentRole());
                            class="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium transition-colors <?= $navClass('streams') ?>">
                             Streams & Assignment
                         </a>
+                        <a href="<?= e(BASE_URL) ?>/class_subjects.php"
+                           class="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium transition-colors <?= $navClass('class_subjects') ?>">
+                            Class Subjects
+                        </a>
                     <?php endif; ?>
                 </div>
             </div>
@@ -116,6 +124,10 @@ $homeUrl = BASE_URL . '/' . homePageForRole(currentRole());
                         <a href="<?= e(BASE_URL) ?>/students.php?add=1"
                            class="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/50 transition-colors">
                             + Register Student
+                        </a>
+                        <a href="<?= e(BASE_URL) ?>/student_subjects.php"
+                           class="block w-full text-left px-3 py-1.5 rounded-md text-xs font-medium transition-colors <?= $navClass('student_subjects') ?>">
+                            Optional Subjects
                         </a>
                     <?php endif; ?>
                 </div>

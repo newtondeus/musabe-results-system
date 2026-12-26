@@ -14,6 +14,13 @@ $form      = $_GET['form'] ?? 'Form 1';
 $stream    = $_GET['stream'] ?? 'A';
 $subjectId = (int) ($_GET['subject_id'] ?? 0);
 
+if (currentRole() === 'teacher' && !teacherCanAccessSubjectClass($pdo, currentTeacherId(), $form, $stream, $subjectId)) {
+    http_response_code(403);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'Access denied: you are not assigned to this subject in this class.';
+    exit;
+}
+
 $examStmt = $pdo->prepare("SELECT name FROM exams WHERE id = ?");
 $examStmt->execute([$examId]);
 $examName = $examStmt->fetchColumn() ?: 'Exam';
@@ -22,14 +29,26 @@ $subStmt = $pdo->prepare("SELECT name FROM subjects WHERE id = ?");
 $subStmt->execute([$subjectId]);
 $subjectName = $subStmt->fetchColumn() ?: 'Subject';
 
-$stmt = $pdo->prepare("
-    SELECT s.admission_no, s.full_name, m.score
-    FROM students s
-    LEFT JOIN marks m ON m.student_id = s.id AND m.exam_id = ? AND m.subject_id = ?
-    WHERE s.form_level = ? AND s.stream_name = ?
-    ORDER BY s.full_name ASC
-");
-$stmt->execute([$examId, $subjectId, $form, $stream]);
+if (isOptionalSubjectForForm($pdo, $form, $subjectId)) {
+    $stmt = $pdo->prepare("
+        SELECT s.admission_no, s.full_name, m.score
+        FROM students s
+        INNER JOIN student_optional_subjects sos ON sos.student_id = s.id AND sos.subject_id = ?
+        LEFT JOIN marks m ON m.student_id = s.id AND m.exam_id = ? AND m.subject_id = ?
+        WHERE s.form_level = ? AND s.stream_name = ?
+        ORDER BY s.full_name ASC
+    ");
+    $stmt->execute([$subjectId, $examId, $subjectId, $form, $stream]);
+} else {
+    $stmt = $pdo->prepare("
+        SELECT s.admission_no, s.full_name, m.score
+        FROM students s
+        LEFT JOIN marks m ON m.student_id = s.id AND m.exam_id = ? AND m.subject_id = ?
+        WHERE s.form_level = ? AND s.stream_name = ?
+        ORDER BY s.full_name ASC
+    ");
+    $stmt->execute([$examId, $subjectId, $form, $stream]);
+}
 $rows = $stmt->fetchAll();
 
 $safeFile = preg_replace('/[^A-Za-z0-9_-]+/', '_', "Musabe_{$examName}_{$form}_{$stream}_{$subjectName}") . '.csv';

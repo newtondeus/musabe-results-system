@@ -209,3 +209,84 @@ INSERT IGNORE INTO `users` (`id`, `full_name`, `username`, `email`, `password_ha
 (1, 'Admin Officer',      'admin',  'admin@musabe.ac.tz',       '$2y$10$D8e3uNL/EAXxCZ5sPeuKLew2iHfToV5DPc7m7YyhKPYNvrpLSoWwK', 'admin',   NULL, NULL, 1),
 (2, 'Mwl. Baraka Joseph', 'baraka', 'b.joseph@musabe.ac.tz',    '$2y$10$sYplZAsCHa/L.NO16qdpruSzM0UyF/chAbHYpTnV5Emm2O1kan1TO', 'teacher', 1,    NULL, 1),
 (3, 'Amina Juma',         'amina',  'mgs-2026-001@musabe.ac.tz','$2y$10$9sKae4hqrUgacP0gRGAcDOAk76fhpIQCb1wIMQ6OmtXScXZDTmtRa', 'student', NULL, 1,    1);
+
+-- ----------------------------------------------------------------------------
+-- Teacher Subject Assignments (per specific Form & Stream)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `teacher_subject_assignments` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `teacher_id` INT UNSIGNED NOT NULL,
+  `subject_id` INT UNSIGNED NOT NULL,
+  `form_level` ENUM('Form 1', 'Form 2', 'Form 3', 'Form 4') NOT NULL,
+  `stream_name` VARCHAR(10) NOT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uniq_teacher_subject_class` (`teacher_id`, `subject_id`, `form_level`, `stream_name`),
+  CONSTRAINT `fk_tsa_teacher`
+    FOREIGN KEY (`teacher_id`) REFERENCES `teachers`(`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_tsa_subject`
+    FOREIGN KEY (`subject_id`) REFERENCES `subjects`(`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Default sample assignments (Admin can add/remove any combination)
+INSERT IGNORE INTO `teacher_subject_assignments` (`teacher_id`, `subject_id`, `form_level`, `stream_name`) VALUES
+(1, 1, 'Form 1', 'A'), -- Mwl. Baraka Joseph: Mathematics - Form 1A
+(1, 4, 'Form 1', 'A'), -- Mwl. Baraka Joseph: Physics - Form 1A
+(2, 2, 'Form 1', 'A'), -- Mwl. Neema Mwamba: English - Form 1A
+(2, 2, 'Form 1', 'B'); -- Mwl. Neema Mwamba: English - Form 1B
+
+-- ----------------------------------------------------------------------------
+-- Subjects Offered per Class (Form 1–4): Core (Common) vs Optional
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `class_subjects` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `form_level` ENUM('Form 1', 'Form 2', 'Form 3', 'Form 4') NOT NULL,
+  `subject_id` INT UNSIGNED NOT NULL,
+  `subject_type` ENUM('core', 'optional') NOT NULL DEFAULT 'core',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uniq_form_subject` (`form_level`, `subject_id`),
+  CONSTRAINT `fk_cs_subject`
+    FOREIGN KEY (`subject_id`) REFERENCES `subjects`(`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- Optional Subjects Assigned to Individual Students
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `student_optional_subjects` (
+  `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  `student_id` INT UNSIGNED NOT NULL,
+  `subject_id` INT UNSIGNED NOT NULL,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY `uniq_student_optional_subject` (`student_id`, `subject_id`),
+  CONSTRAINT `fk_sos_student`
+    FOREIGN KEY (`student_id`) REFERENCES `students`(`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_sos_subject`
+    FOREIGN KEY (`subject_id`) REFERENCES `subjects`(`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Default Tanzania O-Level seed:
+-- Forms 1 & 2: all 9 subjects as core (common to all students)
+-- Forms 3 & 4: 7 core subjects + Physics & Chemistry as optional
+INSERT IGNORE INTO `class_subjects` (`form_level`, `subject_id`, `subject_type`) VALUES
+('Form 1', 1, 'core'), ('Form 1', 2, 'core'), ('Form 1', 3, 'core'),
+('Form 1', 4, 'core'), ('Form 1', 5, 'core'), ('Form 1', 6, 'core'),
+('Form 1', 7, 'core'), ('Form 1', 8, 'core'), ('Form 1', 9, 'core'),
+('Form 2', 1, 'core'), ('Form 2', 2, 'core'), ('Form 2', 3, 'core'),
+('Form 2', 4, 'core'), ('Form 2', 5, 'core'), ('Form 2', 6, 'core'),
+('Form 2', 7, 'core'), ('Form 2', 8, 'core'), ('Form 2', 9, 'core'),
+('Form 3', 1, 'core'), ('Form 3', 2, 'core'), ('Form 3', 3, 'core'),
+('Form 3', 4, 'optional'), ('Form 3', 5, 'optional'), ('Form 3', 6, 'core'),
+('Form 3', 7, 'core'), ('Form 3', 8, 'core'), ('Form 3', 9, 'core'),
+('Form 4', 1, 'core'), ('Form 4', 2, 'core'), ('Form 4', 3, 'core'),
+('Form 4', 4, 'optional'), ('Form 4', 5, 'optional'), ('Form 4', 6, 'core'),
+('Form 4', 7, 'core'), ('Form 4', 8, 'core'), ('Form 4', 9, 'core');
+
+-- Sample optional subject assignments for Form 4 students
+INSERT IGNORE INTO `student_optional_subjects` (`student_id`, `subject_id`) VALUES
+(11, 4), -- Diana Gabriel (Form 4A): Physics
+(11, 5), -- Diana Gabriel (Form 4A): Chemistry
+(12, 4); -- Happyness Simon (Form 4B): Physics

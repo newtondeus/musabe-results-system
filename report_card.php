@@ -38,15 +38,53 @@ $exStmt = $pdo->prepare("SELECT * FROM exams WHERE id = ?");
 $exStmt->execute([$examId]);
 $exam = $exStmt->fetch() ?: $activeExam;
 
-// Fetch all subjects + this student's marks for the selected exam
-$stmt = $pdo->prepare("
-    SELECT sub.name, sub.code, m.score
-    FROM subjects sub
-    LEFT JOIN marks m ON m.subject_id = sub.id AND m.student_id = ? AND m.exam_id = ?
-    ORDER BY sub.id ASC
-");
-$stmt->execute([$studentId, $examId]);
-$subjectRows = $stmt->fetchAll();
+$isTeacher = currentRole() === 'teacher';
+
+// Fetch subjects + this student's marks for the selected exam
+// Teachers may ONLY see subjects assigned to them for this student's class
+if ($isTeacher) {
+    $stmt = $pdo->prepare("
+        SELECT sub.name, sub.code, m.score
+        FROM teacher_subject_assignments tsa
+        INNER JOIN subjects sub ON sub.id = tsa.subject_id
+        LEFT JOIN marks m ON m.subject_id = sub.id AND m.student_id = ? AND m.exam_id = ?
+        WHERE tsa.teacher_id = ? AND tsa.form_level = ? AND tsa.stream_name = ?
+        ORDER BY sub.id ASC
+    ");
+    $stmt->execute([$studentId, $examId, currentTeacherId(), $student['form_level'], $student['stream_name']]);
+    $subjectRows = $stmt->fetchAll();
+} else {
+    // Check if class_subjects are configured for this Form level
+    $csCountStmt = $pdo->prepare("SELECT COUNT(*) FROM class_subjects WHERE form_level = ?");
+    $csCountStmt->execute([$student['form_level']]);
+    $hasClassSubjects = (int) $csCountStmt->fetchColumn() > 0;
+
+    if ($hasClassSubjects) {
+        $stmt = $pdo->prepare("
+            SELECT sub.name, sub.code, m.score
+            FROM class_subjects cs
+            INNER JOIN subjects sub ON sub.id = cs.subject_id
+            LEFT JOIN student_optional_subjects sos
+                ON sos.student_id = ? AND sos.subject_id = cs.subject_id
+            LEFT JOIN marks m
+                ON m.subject_id = sub.id AND m.student_id = ? AND m.exam_id = ?
+            WHERE cs.form_level = ?
+              AND (cs.subject_type = 'core' OR sos.subject_id IS NOT NULL)
+            ORDER BY FIELD(cs.subject_type, 'core', 'optional'), sub.id ASC
+        ");
+        $stmt->execute([$studentId, $studentId, $examId, $student['form_level']]);
+        $subjectRows = $stmt->fetchAll();
+    } else {
+        $stmt = $pdo->prepare("
+            SELECT sub.name, sub.code, m.score
+            FROM subjects sub
+            LEFT JOIN marks m ON m.subject_id = sub.id AND m.student_id = ? AND m.exam_id = ?
+            ORDER BY sub.id ASC
+        ");
+        $stmt->execute([$studentId, $examId]);
+        $subjectRows = $stmt->fetchAll();
+    }
+}
 
 $totalMarks = 0;
 $gradedSubjects = 0;
@@ -148,24 +186,31 @@ require __DIR__ . '/includes/header.php';
     </div>
 
     <!-- Summary KPI Strip -->
-    <div class="px-6 py-4 grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-100">
-        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
-            <span class="text-[11px] text-slate-500 block">Total Marks</span>
-            <span class="text-lg font-bold text-slate-900"><?= $totalMarks ?></span>
+    <?php if ($isTeacher): ?>
+        <div class="px-6 py-3 bg-blue-50/70 border-b border-blue-100 text-xs text-blue-800 flex items-center gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-blue-600 shrink-0"></i>
+            <span>Showing only subjects assigned to you in <strong><?= e($student['form_level']) ?> Stream <?= e($student['stream_name']) ?></strong>. Overall division is visible to Admin and the Student.</span>
         </div>
-        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
-            <span class="text-[11px] text-slate-500 block">Average Score</span>
-            <span class="text-lg font-bold text-slate-900"><?= $average ?>%</span>
+    <?php else: ?>
+        <div class="px-6 py-4 grid grid-cols-2 sm:grid-cols-4 gap-3 border-b border-slate-100">
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                <span class="text-[11px] text-slate-500 block">Total Marks</span>
+                <span class="text-lg font-bold text-slate-900"><?= $totalMarks ?></span>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                <span class="text-[11px] text-slate-500 block">Average Score</span>
+                <span class="text-lg font-bold text-slate-900"><?= $average ?>%</span>
+            </div>
+            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                <span class="text-[11px] text-slate-500 block">Best 7 Points</span>
+                <span class="text-lg font-bold text-slate-900"><?= $division['points'] ?></span>
+            </div>
+            <div class="p-3 rounded-lg border <?= $division['badge'] ?>">
+                <span class="text-[11px] opacity-80 block">NECTA Division</span>
+                <span class="text-lg font-bold">DIV <?= e($division['division']) ?></span>
+            </div>
         </div>
-        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
-            <span class="text-[11px] text-slate-500 block">Best 7 Points</span>
-            <span class="text-lg font-bold text-slate-900"><?= $division['points'] ?></span>
-        </div>
-        <div class="p-3 rounded-lg border <?= $division['badge'] ?>">
-            <span class="text-[11px] opacity-80 block">NECTA Division</span>
-            <span class="text-lg font-bold">DIV <?= e($division['division']) ?></span>
-        </div>
-    </div>
+    <?php endif; ?>
 
     <!-- Subject Table -->
     <div class="overflow-x-auto">

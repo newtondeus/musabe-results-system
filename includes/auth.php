@@ -146,3 +146,50 @@ function homePageForRole(string $role): string
         default   => 'login.php',
     };
 }
+
+/**
+ * Linked teacher_id for the logged-in teacher (or null).
+ */
+function currentTeacherId(): ?int
+{
+    $tid = $_SESSION['user']['teacher_id'] ?? null;
+    return $tid !== null ? (int) $tid : null;
+}
+
+/**
+ * Fetch all (subject, form_level, stream_name) assignments for a teacher.
+ */
+function getTeacherAssignments(PDO $pdo, ?int $teacherId): array
+{
+    if (!$teacherId) {
+        return [];
+    }
+    $stmt = $pdo->prepare("
+        SELECT tsa.id, tsa.teacher_id, tsa.subject_id, tsa.form_level, tsa.stream_name,
+               sub.name AS subject_name, sub.code AS subject_code
+        FROM teacher_subject_assignments tsa
+        INNER JOIN subjects sub ON sub.id = tsa.subject_id
+        WHERE tsa.teacher_id = ?
+        ORDER BY tsa.form_level ASC, tsa.stream_name ASC, sub.name ASC
+    ");
+    $stmt->execute([$teacherId]);
+    return $stmt->fetchAll();
+}
+
+/**
+ * Check if a teacher is assigned to a specific (form_level, stream_name, subject_id).
+ */
+function teacherCanAccessSubjectClass(PDO $pdo, ?int $teacherId, string $form, string $stream, int $subjectId): bool
+{
+    if (!$teacherId || $subjectId <= 0) {
+        return false;
+    }
+    $stmt = $pdo->prepare("
+        SELECT 1
+        FROM teacher_subject_assignments
+        WHERE teacher_id = ? AND form_level = ? AND stream_name = ? AND subject_id = ?
+        LIMIT 1
+    ");
+    $stmt->execute([$teacherId, $form, $stream, $subjectId]);
+    return (bool) $stmt->fetchColumn();
+}

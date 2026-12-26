@@ -144,3 +144,13 @@ function formLevels(): array
 {
     return ['Form 1', 'Form 2', 'Form 3', 'Form 4'];
 }
+
+/**
+ * Returns true if the given subject is explicitly marked 'optional' for the Form level.
+ */
+function isOptionalSubjectForForm(PDO $pdo, string $formLevel, int $subjectId): bool
+{
+    $stmt = $pdo->prepare("SELECT subject_type FROM class_subjects WHERE form_level = ? AND subject_id = ? LIMIT 1");
+    $stmt->execute([$formLevel, $subjectId]);
+    return $stmt->fetchColumn() === 'optional';
+}

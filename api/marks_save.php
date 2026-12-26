@@ -35,6 +35,18 @@ if ($examId <= 0 || $studentId <= 0 || $subjectId <= 0) {
 
 $pdo = getDB();
 
+// Enforce teacher subject-class assignment restriction
+if (currentRole() === 'teacher') {
+    $stStmt = $pdo->prepare("SELECT form_level, stream_name FROM students WHERE id = ?");
+    $stStmt->execute([$studentId]);
+    $stRow = $stStmt->fetch();
+    if (!$stRow || !teacherCanAccessSubjectClass($pdo, currentTeacherId(), $stRow['form_level'], $stRow['stream_name'], $subjectId)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Access denied. You are not assigned to this subject in this class.']);
+        exit;
+    }
+}
+
 if ($rawScore === '' || $rawScore === null) {
     $stmt = $pdo->prepare("DELETE FROM marks WHERE exam_id = ? AND student_id = ? AND subject_id = ?");
     $stmt->execute([$examId, $studentId, $subjectId]);
